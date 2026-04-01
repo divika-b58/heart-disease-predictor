@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Heart Disease Risk Predictor</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:'Segoe UI',Arial,sans-serif;background:#f0f4f8;color:#222}
+  header{background:linear-gradient(135deg,#1F4E79,#2e86de);color:#fff;padding:24px 40px;box-shadow:0 2px 8px rgba(0,0,0,.15)}
+  header h1{font-size:1.55rem}
+  header p{font-size:.88rem;opacity:.85;margin-top:5px}
+  .container{max-width:900px;margin:30px auto;padding:0 20px}
+  .card{background:#fff;border-radius:14px;padding:28px 32px;box-shadow:0 2px 14px rgba(0,0,0,.07);margin-bottom:24px}
+  h2{color:#1F4E79;font-size:1rem;font-weight:700;margin-bottom:18px;padding-bottom:8px;border-bottom:2px solid #e0eaf5}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .field label{display:block;font-size:.8rem;font-weight:600;color:#455;margin-bottom:4px}
+  .field .hint{font-size:.73rem;color:#888;margin-bottom:5px}
+  .field input{width:100%;padding:9px 12px;border:1.5px solid #cfd8e3;border-radius:8px;font-size:.93rem;transition:border .2s}
+  .field input:focus{outline:none;border-color:#1F4E79}
+  .btn{width:100%;padding:13px;background:#1F4E79;color:#fff;border:none;border-radius:9px;font-size:1rem;font-weight:700;cursor:pointer;margin-top:14px;transition:background .2s}
+  .btn:hover{background:#163a5a}
+  #result{display:none;border-radius:12px;padding:22px;text-align:center;margin-top:18px;border:2px solid}
+  #result .emoji{font-size:2.8rem}
+  #result h3{font-size:1.4rem;margin:10px 0 4px;font-weight:700}
+  .bar-wrap{margin-top:14px;text-align:left}
+  .bar-label{display:flex;justify-content:space-between;font-size:.82rem;margin-bottom:3px;font-weight:600}
+  .bar-bg{background:#eee;border-radius:6px;height:11px;overflow:hidden}
+  .bar-fill{height:100%;border-radius:6px;transition:width .7s ease}
+  .tag{display:inline-block;background:#e8f4fd;color:#1F4E79;font-size:.75rem;border-radius:20px;padding:3px 10px;margin:2px}
+  .disclaimer{background:#fff8e1;border-left:4px solid #f9a825;padding:12px 16px;border-radius:0 8px 8px 0;font-size:.83rem;color:#5d4037;margin-top:16px}
+  .plots img{width:100%;border-radius:10px;margin-bottom:14px;border:1px solid #e8eef4}
+  @media(max-width:600px){.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header>
+  <h1>❤️ Heart Disease Risk Predictor</h1>
+  <p>ML-powered clinical risk assessment · Gradient Boosting + SMOTE · ~91% Accuracy</p>
+</header>
+<div class="container">
+  <div class="card">
+    <h2>📋 Patient Clinical Data</h2>
+    <form id="form">
+      <div class="grid">
+        {% for key in features %}
+        {% set label, hint, mn, mx = meta[key] %}
+        <div class="field">
+          <label>{{ label }}</label>
+          <div class="hint">{{ hint }} &nbsp;<strong>({{ mn }}–{{ mx }})</strong></div>
+          <input type="number" name="{{ key }}" min="{{ mn }}" max="{{ mx }}" step="any" placeholder="{{ mn }}" required/>
+        </div>
+        {% endfor %}
+      </div>
+      <button type="submit" class="btn">🔍 Predict Risk</button>
+    </form>
+    <div id="result">
+      <div class="emoji" id="rEmoji"></div>
+      <h3 id="rLabel"></h3>
+      <p id="rProb" style="font-size:.95rem;color:#555;margin-bottom:6px"></p>
+      <div class="bar-wrap">
+        <div class="bar-label"><span>Risk Probability</span><span id="rPct"></span></div>
+        <div class="bar-bg"><div class="bar-fill" id="rBar"></div></div>
+      </div>
+      <p id="rMsg" style="font-size:.85rem;color:#666;font-style:italic;margin-top:10px"></p>
+    </div>
+    <div class="disclaimer">⚠️ <strong>Disclaimer:</strong> For educational purposes only — not a medical diagnosis. Consult a qualified doctor.</div>
+  </div>
+  <div class="card">
+    <h2>📊 Model Evaluation &amp; Insights</h2>
+    <span class="tag">Gradient Boosting</span><span class="tag">SMOTE</span>
+    <span class="tag">5-Fold CV</span><span class="tag">StandardScaler</span><br/><br/>
+    <img src="/static/plots/eda.png" alt="EDA"/>
+    <img src="/static/plots/distributions.png" alt="Distributions"/>
+    <img src="/static/plots/evaluation.png" alt="Evaluation"/>
+    <img src="/static/plots/feature_importance.png" alt="Feature Importance"/>
+  </div>
+</div>
+<script>
+document.getElementById("form").addEventListener("submit",async function(e){
+  e.preventDefault();
+  const btn=document.querySelector(".btn"); btn.textContent="Predicting..."; btn.disabled=true;
+  const res=await fetch("/predict",{method:"POST",body:new FormData(this)});
+  const d=await res.json();
+  btn.textContent="🔍 Predict Risk"; btn.disabled=false;
+  if(d.error){alert(d.error);return;}
+  const box=document.getElementById("result");
+  box.style.display="block"; box.style.background=d.color+"12"; box.style.borderColor=d.color;
+  document.getElementById("rEmoji").textContent=d.prediction===1?"🚨":"💚";
+  document.getElementById("rLabel").textContent=d.label; document.getElementById("rLabel").style.color=d.color;
+  document.getElementById("rProb").textContent="Probability of Heart Disease: "+d.probability+"%";
+  document.getElementById("rPct").textContent=d.probability+"%";
+  document.getElementById("rBar").style.width=d.probability+"%"; document.getElementById("rBar").style.background=d.color;
+  document.getElementById("rMsg").textContent=d.message;
+});
+</script>
+</body>
+</html>
